@@ -1,0 +1,22 @@
+# 给现成的 envoy distroless 镜像加一个 shell，让容器能 `sleep inf` 常驻、exec 进去执行 start.sh。
+#
+# envoy 官方镜像是用 Bazel（rules_oci，基于 @distroless_base_nossl）拼出来的，没有可改的 Dockerfile，
+# 从源码构建也太重。所以这里直接基于你 registry 里现成的 envoy 镜像做一层包装。
+# distroless 没有 libc，放不了动态链接的 bash，用全静态的 busybox 提供 /bin/sh、sleep、nc、wget、cat 等。
+#
+# 构建（把 ENVOY_IMAGE 换成你 registry 里的 envoy 镜像）：
+#   docker build -f Dockerfile.envoy-shell \
+#     --build-arg ENVOY_IMAGE=<registry>/sfe-hybrid/envoy:<tag> \
+#     -t <registry>/sfe-hybrid/envoy:<tag>-debug .
+#
+# 原镜像的 ENTRYPOINT（/usr/local/bin/envoy）和 CMD（-c /etc/envoy/envoy.yaml）会被继承，
+# 正常当 envoy 用时行为不变；要常驻就把启动命令设成 ["sleep","inf"] 或 ["/bin/sh","-c","sleep inf"]。
+
+ARG ENVOY_IMAGE
+
+# musl 变体是全静态的；/bin 里是 busybox 本体加一堆指向它的 applet 软链接。
+FROM busybox:1.37.0-musl AS busybox
+
+FROM ${ENVOY_IMAGE}
+# 只用 COPY（distroless 没有 shell，执行不了 RUN）。envoy 在 /usr/local/bin，不会被覆盖。
+COPY --from=busybox /bin /bin

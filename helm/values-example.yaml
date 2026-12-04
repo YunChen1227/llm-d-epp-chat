@@ -1,0 +1,4 @@
+# 复用当前 llm-d-inference-sim 部署的示例，安装时通过 -f 显式传入。
+upstream:
+  namespace: llm-d-precise-prefix
+  labelSelector: app=llm-d-inference-sim

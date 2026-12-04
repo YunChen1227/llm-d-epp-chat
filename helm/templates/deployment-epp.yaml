@@ -1,0 +1,115 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-epp
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: llmd-router-precise-prefix
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    app.kubernetes.io/managed-by: {{ .Release.Service | quote }}
+    sub_sys_code: {{ .Values.sub_sys_code }}
+    le: {{ .Values.le }}
+    caas_user: sfe
+    component: microservice
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}-epp
+      app.kubernetes.io/instance: {{ .Release.Name | quote }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}-epp
+        app.kubernetes.io/part-of: llmd-router-precise-prefix
+        app.kubernetes.io/instance: {{ .Release.Name | quote }}
+        sub_sys_code: {{ .Values.sub_sys_code }}
+        le: {{ .Values.le }}
+        caas_user: sfe
+        component: microservice
+      annotations:
+        sidecar.istio.io/inject: 'false'
+        checksum/config: {{ include "llmd-router.config.epp" . | sha256sum | quote }}
+        prometheus.io/scrape: 'true'
+        prometheus.io/port: '9090'
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      containers:
+      - name: epp
+        image: {{ .Values.images.epp | quote }}
+        imagePullPolicy: IfNotPresent
+        args:
+        - --config-file=/etc/epp/config.yaml
+        - {{ printf "--pool-namespace=%s" (include "llmd-router.upstreamNamespace" .) | quote }}
+        - --grpc-port=9002
+        - --grpc-health-port=9003
+        - --metrics-port=9090
+        - --secure-serving=false
+        - --health-checking=true
+        - --metrics-endpoint-auth=false
+        - --tracing=false
+        - {{ printf "--endpoint-selector=%s" (include "llmd-router.upstreamSelector" .) | quote }}
+        - {{ printf "--endpoint-target-ports=%s" (include "llmd-router.upstreamPodPort" .) | quote }}
+        - --v=6
+        - --ha-enable-leader-election=false
+        - --allow-experimental-plugins=true
+        - --emit-endpoint-scores=true
+        - --refresh-metrics-interval=100ms
+        ports:
+        - name: grpc
+          containerPort: 9002
+          protocol: TCP
+        - name: grpc-health
+          containerPort: 9003
+          protocol: TCP
+        - name: metrics
+          containerPort: 9090
+          protocol: TCP
+        startupProbe:
+          tcpSocket:
+            port: 9003
+          periodSeconds: 5
+          failureThreshold: 30
+        readinessProbe:
+          tcpSocket:
+            port: 9003
+          periodSeconds: 5
+          failureThreshold: 3
+        livenessProbe:
+          tcpSocket:
+            port: 9003
+          periodSeconds: 10
+        env:
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+      volumes:
+      - name: epp-config
+        configMap:
+          name: {{ .Release.Name }}-epp
+      - name: kube-api-access
+        projected:
+          defaultMode: 420
+          sources:
+          - serviceAccountToken:
+              expirationSeconds: 3600
+              path: token
+          - configMap:
+              name: kube-root-ca.crt
+              items:
+              - key: ca.crt
+                path: ca.crt
+          - downwardAPI:
+              items:
+              - path: namespace
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.namespace
+      serviceAccountName: llm-d-epp

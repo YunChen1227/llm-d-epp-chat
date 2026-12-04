@@ -1,0 +1,25 @@
+# 资源名称直接使用 <release-name>-<组件>，命名空间使用 Helm release 的命名空间。
+
+
+upstream:
+  # 命名空间和标签选择器必须显式填写。
+  namespace: "standard-namespace"
+  labelSelector: "app=deploy-2099692362882359297"
+  podPort: 8001
+# 先过滤过载候选，再按前缀缓存评分。
+scheduling:
+  weights:
+    prefixCache: 1
+    # 可选。设置为正数时加入在途请求负载评分，省略或设为 0 时禁用。
+    # activeRequests: 2
+  overload:
+    # 当前计数大于阈值时过载；这是异步状态下的分流阈值，不是硬并发上限。
+    maxActiveRequests: 48
+    maxWaitingQueue: 0
+    # 全部候选过载时恢复候选，继续评分；false 则返回无可用后端错误。
+    fallbackOnEmpty: true
+
+images:
+  epp: hub-sz.paic.com.cn/ai-registry/llm-d-router-endpoint-picker:v1.0.0
+  envoy: hub-sz.paic.com.cn/ai-registry/envoy:distroless-v1.33.2
+  redis: hub-sz.paic.com.cn/ai-registry/redis:7.4.0

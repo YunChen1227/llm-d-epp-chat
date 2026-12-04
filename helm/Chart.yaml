@@ -1,0 +1,7 @@
+apiVersion: v2
+name: llmd-router
+description: 带负载评分和过载分流的 Precise Prefix-aware Router
+type: application
+version: 0.2.0
+appVersion: "1.0.0"
+kubeVersion: ">=1.29.0-0"

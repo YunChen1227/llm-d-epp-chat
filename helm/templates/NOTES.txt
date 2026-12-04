@@ -1,0 +1,14 @@
+Router 已安装到 {{ .Release.Namespace }}。
+入口：http://{{ .Release.Name }}-envoy.{{ .Release.Namespace }}.svc.cluster.local:8081
+
+本机访问：
+kubectl -n {{ .Release.Namespace }} port-forward svc/{{ .Release.Name }}-envoy 18082:8081
+
+EPP 使用单独安装的 ServiceAccount llm-d-epp。
+上游命名空间：{{ include "llmd-router.upstreamNamespace" . }}
+上游 Pod 标签选择器：{{ include "llmd-router.upstreamSelector" . }}
+render 服务：{{ include "llmd-router.upstreamRenderURL" . }}
+评分权重：prefix-cache={{ .Values.scheduling.weights.prefixCache }}， active-requests={{ .Values.scheduling.weights.activeRequests | default 0 }}（0 表示禁用负载评分）
+过载分流：active-requests > {{ .Values.scheduling.overload.maxActiveRequests }} 或 waiting-queue > {{ .Values.scheduling.overload.maxWaitingQueue }}。
+全部候选过载时恢复候选继续评分：{{ .Values.scheduling.overload.fallbackOnEmpty }}。
+本 chart 不创建 mock、ServiceAccount、Role 或 RoleBinding。

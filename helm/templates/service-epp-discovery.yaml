@@ -1,0 +1,21 @@
+{{- if or (gt (len .Release.Name) 49) (not (regexMatch "^[a-z]([-a-z0-9]*[a-z0-9])?$" .Release.Name)) }}
+{{- fail "release 名称必须以小写字母开头，仅包含小写字母、数字和连字符，最长 49 字符" }}
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-epp-discovery
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: llmd-router-precise-prefix
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    app.kubernetes.io/managed-by: {{ .Release.Service | quote }}
+spec:
+  selector:
+    app: {{ .Release.Name }}-epp
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+  ports:
+  - name: grpc
+    port: 9002
+    targetPort: grpc
+  clusterIP: None
